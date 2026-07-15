@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>متابعة حالة المعاملة | دارالترجمه</title>
+<style>
+    * { box-sizing: border-box; }
+    body {
+        font-family: 'Tahoma', 'Segoe UI', sans-serif;
+        background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+    }
+    .card {
+        background: #ffffff;
+        border-radius: 22px;
+        padding: 32px 24px;
+        max-width: 420px;
+        width: 100%;
+        box-shadow: 0 10px 40px rgba(2, 132, 199, 0.12);
+    }
+    .logo { text-align: center; font-size: 40px; margin-bottom: 4px; }
+    h1 {
+        text-align: center;
+        font-size: 18px;
+        color: #0c4a6e;
+        margin: 0 0 6px;
+    }
+    .subtitle {
+        text-align: center;
+        color: #64748b;
+        font-size: 13px;
+        margin-bottom: 24px;
+    }
+    label {
+        display: block;
+        font-size: 13px;
+        font-weight: bold;
+        color: #334155;
+        margin-bottom: 8px;
+    }
+    input[type="tel"] {
+        width: 100%;
+        padding: 14px;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        font-size: 16px;
+        text-align: center;
+        direction: ltr;
+        font-family: inherit;
+    }
+    input[type="tel"]:focus { outline: none; border-color: #0ea5e9; }
+    button.main-btn {
+        width: 100%;
+        margin-top: 16px;
+        padding: 14px;
+        background: linear-gradient(135deg, #0ea5e9, #0369a1);
+        color: white;
+        border: none;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: bold;
+        cursor: pointer;
+        font-family: inherit;
+    }
+    button.main-btn:disabled { opacity: 0.6; cursor: default; }
+    .result-box {
+        margin-top: 22px;
+        display: none;
+    }
+    .order-card {
+        border: 1.5px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px;
+        margin-bottom: 14px;
+        text-align: right;
+    }
+    .order-card .name { font-weight: 800; color: #1e293b; font-size: 15px; margin-bottom: 8px; }
+    .status-pill {
+        display: inline-block;
+        padding: 8px 14px;
+        border-radius: 999px;
+        font-weight: 800;
+        font-size: 13.5px;
+        margin-bottom: 8px;
+    }
+    .status-pending  { background: #fef3c7; color: #b45309; }
+    .status-translate{ background: #fef9c3; color: #854d0e; }
+    .status-ready    { background: #dcfce7; color: #15803d; }
+    .status-done     { background: #ede9fe; color: #6d28d9; }
+    .status-desc { font-size: 12.5px; color: #64748b; line-height: 1.7; }
+    .meta-row { font-size: 11.5px; color: #94a3b8; margin-top: 8px; }
+    .error-box, .empty-box {
+        margin-top: 18px;
+        background: #fef2f2;
+        border: 1.5px solid #fecaca;
+        color: #991b1b;
+        padding: 14px;
+        border-radius: 12px;
+        font-size: 13px;
+        text-align: center;
+        display: none;
+    }
+    .loading { text-align:center; color:#0369a1; font-size:13px; margin-top:16px; display:none; }
+    .footer-note {
+        text-align: center;
+        font-size: 11px;
+        color: #94a3b8;
+        margin-top: 22px;
+    }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div class="logo">📄</div>
+    <h1>الاستعلام عن حالة المعاملة</h1>
+    <div class="subtitle">يرجى إدخال الاسم الكامل كما هو مسجّل لدى المكتب للاستعلام عن آخر حالة للمعاملة</div>
+
+    <label>الاسم الكامل:</label>
+    <input type="text" id="nameInput" placeholder="مثال: محمد أحمد" style="width:100%; padding:14px; border:2px solid #e2e8f0; border-radius:12px; font-size:16px; text-align:right; font-family:inherit;" autofocus>
+
+    <button class="main-btn" id="searchBtn" onclick="trackOrder()">🔍 الاستعلام عن الحالة</button>
+
+    <div class="loading" id="loadingBox">⏳ جارٍ البحث، يرجى الانتظار...</div>
+    <div class="error-box" id="errorBox"></div>
+    <div class="empty-box" id="emptyBox">
+        لم يُعثر على أي معاملة مطابقة للاسم المُدخل. يرجى التأكد من صحة الاسم، أو التواصل مع المكتب مباشرةً.
+    </div>
+    <div class="result-box" id="resultBox"></div>
+
+    <div class="footer-note">هذه الصفحة مخصّصة للاستعلام فقط، ولا تتطلب تسجيل الدخول 🔒</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+    const SUPABASE_URL = "https://edqwipbxzaqayzmolrzy.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVkcXdpcGJ4emFxYXl6bW9scnp5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE4MDI3ODYsImV4cCI6MjA5NzM3ODc4Nn0.R94EVrSo2U4vkZPd6jRYmasdFvtSbSx8QmaeO42cEf4";
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const statusMap = {
+        "پیگیری صدور گواهی": {
+            cls: "status-pending",
+            label: "⏳ جاري إصدار الشهادة",
+            desc: "ملفك حالياً قيد المتابعة لدى الجهة المختصة لإصدار الشهادة. سنبلغك فور الانتهاء."
+        },
+        "ارسال برای ترجمه": {
+            cls: "status-translate",
+            label: "📖 قيد الترجمة",
+            desc: "تم استلام شهادتك وهي الآن قيد الترجمة الرسمية."
+        },
+        "آماده تحویل": {
+            cls: "status-ready",
+            label: "🎉 جاهزة للاستلام",
+            desc: "تمت ترجمة معاملتك وهي جاهزة الآن للاستلام من المكتب."
+        },
+        "تحویل داده شده": {
+            cls: "status-done",
+            label: "✅ تم التسليم",
+            desc: "تم تسليم هذه المعاملة سابقاً وتمت أرشفتها."
+        }
+    };
+
+    async function trackOrder() {
+        let name = document.getElementById("nameInput").value.trim();
+        document.getElementById("errorBox").style.display = "none";
+        document.getElementById("emptyBox").style.display = "none";
+        document.getElementById("resultBox").style.display = "none";
+        document.getElementById("resultBox").innerHTML = "";
+
+        if (name.length < 2) {
+            document.getElementById("errorBox").textContent = "الرجاء إدخال الاسم كاملاً.";
+            document.getElementById("errorBox").style.display = "block";
+            return;
+        }
+
+        let btn = document.getElementById("searchBtn");
+        btn.disabled = true;
+        document.getElementById("loadingBox").style.display = "block";
+
+        try {
+            const { data, error } = await supabaseClient.rpc("track_order_by_name", { p_name: name });
+
+            document.getElementById("loadingBox").style.display = "none";
+            btn.disabled = false;
+
+            if (error) {
+                console.error(error);
+                document.getElementById("errorBox").textContent = "حدث خطأ أثناء الاستعلام. حاول مرة أخرى لاحقاً.";
+                document.getElementById("errorBox").style.display = "block";
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                document.getElementById("emptyBox").style.display = "block";
+                return;
+            }
+
+            let html = "";
+            data.forEach(o => {
+                let st = statusMap[o.status] || { cls: "status-pending", label: o.status, desc: "" };
+                html += `
+                    <div class="order-card">
+                        <div class="name">👤 ${escapeHtml(o.customer_name || "")}</div>
+                        <span class="status-pill ${st.cls}">${st.label}</span>
+                        <div class="status-desc">${st.desc}</div>
+                        <div class="meta-row">
+                            ${o.camp_name ? "⛺ " + escapeHtml(o.camp_name) + " &nbsp;|&nbsp; " : ""}
+                            📅 تاريخ التسجيل: ${escapeHtml(o.register_date || "-")}
+                        </div>
+                    </div>`;
+            });
+            document.getElementById("resultBox").innerHTML = html;
+            document.getElementById("resultBox").style.display = "block";
+
+        } catch (e) {
+            console.error(e);
+            document.getElementById("loadingBox").style.display = "none";
+            btn.disabled = false;
+            document.getElementById("errorBox").textContent = "حدث خطأ غير متوقع. حاول مرة أخرى.";
+            document.getElementById("errorBox").style.display = "block";
+        }
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    }
+
+    document.getElementById("nameInput").addEventListener("keydown", function(e) {
+        if (e.key === "Enter") trackOrder();
+    });
+</script>
+
+</body>
+</html>
